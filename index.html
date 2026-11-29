@@ -84,13 +84,30 @@ body{background:var(--paper);color:var(--ink);font-family:Literata,Georgia,"Time
 {
 const WD = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
 const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+/* Праздники Барселоны: 1 — нерабочий день (красное число), 0 — просто отметка */
 const HOL = {
-  '01-01':'Новый год','01-07':'Рождество Христово','02-23':'День защитника Отечества',
-  '03-08':'Международный женский день','04-12':'День космонавтики','05-01':'Праздник Весны и Труда',
-  '05-09':'День Победы','06-12':'День России','09-01':'День знаний','11-04':'День народного единства',
-  '12-31':'Канун Нового года'
+  '01-01':['Новый год',1],'01-06':['День трёх королей',1],'04-23':['Сант-Жорди: день книги и розы',0],
+  '05-01':['День труда',1],'06-23':['Ночь Сант-Жоан',0],'06-24':['Сант-Жоан',1],
+  '08-15':['Успение Богородицы',1],'09-11':['Диада, национальный день Каталонии',1],
+  '09-24':['Ла Мерсе, праздник Барселоны',1],'10-12':['Национальный праздник Испании',1],
+  '11-01':['День всех святых',1],'12-06':['День Конституции',1],'12-08':['Непорочное зачатие',1],
+  '12-24':['Сочельник',0],'12-25':['Рождество',1],'12-26':['Сант-Эстеве',1],'12-31':['Канун Нового года',0]
 };
-const RED_HOL = {'01-01':1,'01-07':1,'02-23':1,'03-08':1,'05-01':1,'05-09':1,'06-12':1,'11-04':1};
+/* Пасха по григорианскому календарю, от неё считаются переходящие праздники */
+function easterUTC(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mon = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return Date.UTC(y, mon - 1, day);
+}
+const MOVABLE = [[-2,'Страстная пятница',1],[0,'Пасха',0],[1,'Пасхальный понедельник',1],[50,'Духов понедельник',1]];
+function holiday(y, m, d, md) {
+  const diff = Math.round((Date.UTC(y, m, d) - easterUTC(y)) / 86400000);
+  for (let i = 0; i < MOVABLE.length; i++) if (MOVABLE[i][0] === diff) return {name: MOVABLE[i][1], red: !!MOVABLE[i][2]};
+  return HOL[md] ? {name: HOL[md][0], red: !!HOL[md][1]} : {name: '', red: false};
+}
 
 /* Запасные заметки: показываются, если на сегодня в days.json ничего нет. */
 const POOL = [
@@ -158,7 +175,7 @@ const MIXED = (function () {
 const q = new URLSearchParams(location.search);
 const LAT = parseFloat(q.get('lat')), LON = parseFloat(q.get('lon'));
 const HAS_COORD = isFinite(LAT) && isFinite(LON);
-const GEO = HAS_COORD ? {lat: LAT, lon: LON, city: q.get('city') || ''} : {lat: 55.7558, lon: 37.6173, city: q.get('city') || 'Москва'};
+const GEO = HAS_COORD ? {lat: LAT, lon: LON, city: q.get('city') || ''} : {lat: 41.3874, lon: 2.1686, city: q.get('city') || 'Барселона'};
 const SHOW_SUN = q.get('sun') !== '0';
 if (q.get('theme') === 'dark') document.documentElement.className = 'dark';
 
@@ -214,8 +231,9 @@ function render() {
   const dayNo = Math.round((Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
   const toNY = Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, m, d)) / 86400000);
   const e = valid(DAYS[key]) ? DAYS[key] : MIXED[Math.floor(Date.UTC(y, m, d) / 86400000) % MIXED.length];
-  const holName = (typeof e.holiday === 'string' && e.holiday) || HOL[md] || '';
-  const red = today.getDay() === 0 || today.getDay() === 6 || !!RED_HOL[md] || e.red === true;
+  const hd = holiday(y, m, d, md);
+  const holName = (typeof e.holiday === 'string' && e.holiday) || hd.name;
+  const red = today.getDay() === 0 || today.getDay() === 6 || hd.red || e.red === true;
   const sig = key + '|' + JSON.stringify(e);
   if (sig === lastSig) return;
   lastSig = sig;
