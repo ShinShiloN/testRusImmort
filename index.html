@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Листок дня</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@500;700;800&family=Literata:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, calm
+   IDEA отрывной календарь на кухне: листок с огромным числом, а на «обороте» — заметка дня
+   PICTURE само число дня во всю высоту листка, красное в выходные и праздники, сверху корешок с перфорацией
+   COLOUR белая бумага, чёрная краска, календарный красный; без полутонов, чтобы читалось на e-ink
+   TYPE Fira Sans Extra Condensed для числа и подписей + Literata (шрифт для чтения с экрана) для текста
+   LAYOUT альбомно: колонка даты слева, заметка справа; портретно: число и подписи в ряд сверху, заметка ниже */
+:root{--paper:#fff;--ink:#111;--soft:#4a4a4a;--red:#c4161c;--k:1;--side:max(4vmin,16px)}
+.dark{--paper:#000;--ink:#ececec;--soft:#b0b0b0;--red:#ff5a4e}
+*{box-sizing:border-box;min-width:0;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--paper);color:var(--ink);font-family:Literata,Georgia,"Times New Roman",serif;overflow:hidden}
+[hidden]{display:none!important}
+.page{height:100%;display:flex;flex-direction:column;padding:0 var(--side) 3vmin}
+.binding{flex:none;height:4.4vmin;margin:0 calc(-1 * var(--side));background:var(--ink);position:relative}
+.binding:after{content:"";position:absolute;left:0;right:0;top:1.2vmin;height:2vmin;background:radial-gradient(circle closest-side,var(--paper) 88%,transparent 100%) center top/6vmin 2vmin repeat-x}
+.perf{flex:none;height:0;border-top:.45vmin dotted var(--soft);margin:1.6vmin 0 0}
+.sheet{flex:1;display:flex;gap:5vmin;padding-top:3.4vmin;min-height:0}
+.cond{font-family:"Fira Sans Extra Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+.date{flex:0 0 34%;display:flex;flex-direction:column;padding-right:4.5vmin;border-right:.35vmin solid var(--ink)}
+.wd{font-weight:700;font-size:6.6vmin;line-height:1}
+.num{font-weight:800;font-size:40vmin;line-height:.84;letter-spacing:-.035em;margin:1.2vmin 0 1.6vmin -.06em;white-space:nowrap}
+.mon{font-weight:700;font-size:6.6vmin;line-height:1.05}
+.hol{font-style:italic;font-size:3.8vmin;line-height:1.2;color:var(--red);margin-top:1.6vmin}
+.red .num,.red .wd{color:var(--red)}
+.facts{margin-top:auto;padding-top:3vmin;font-size:3.3vmin;line-height:1.3}
+.city{color:var(--soft);font-weight:500;margin-bottom:.4vmin}
+.row{display:flex;justify-content:space-between;gap:2vmin}
+.row span{color:var(--soft);font-weight:500}
+.row b{font-weight:700;white-space:nowrap}
+.gap{height:1.4vmin}
+.day{flex:1;display:flex;flex-direction:column;justify-content:center;overflow:hidden;min-height:0}
+.inner{padding-bottom:1vmin}
+.rub{font-weight:700;font-size:calc(var(--k) * 4vmin);line-height:1.1;color:var(--soft)}
+.ttl{font-weight:700;font-size:calc(var(--k) * 8vmin);line-height:1.08;letter-spacing:-.015em;margin:calc(var(--k) * 1.4vmin) 0 calc(var(--k) * 2.6vmin);overflow-wrap:break-word}
+.txt{font-size:calc(var(--k) * 5vmin);line-height:1.34;max-width:32em;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+.ext{font-style:italic;font-size:calc(var(--k) * 3.9vmin);line-height:1.35;color:var(--soft);margin-top:calc(var(--k) * 2.6vmin);max-width:36em}
+@media (orientation:portrait){
+.sheet{flex-direction:column;gap:3.6vmin}
+.date{flex:none;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto 1fr;column-gap:5vmin;padding:0 0 3.6vmin;border-right:0;border-bottom:.35vmin solid var(--ink)}
+.num{grid-column:1;grid-row:1 / 5;font-size:44vmin;margin:0 0 0 -.06em;align-self:center}
+.wd,.mon,.hol,.facts{grid-column:2}
+.wd{margin-top:1vmin}
+.mon{margin-top:.8vmin}
+.facts{align-self:end;font-size:3.4vmin}
+.ttl{font-size:calc(var(--k) * 8.6vmin)}
+.txt{font-size:calc(var(--k) * 5.4vmin)}
+.ext{font-size:calc(var(--k) * 4.2vmin)}
+}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <div class="binding" aria-hidden="true"></div>
+  <div class="perf" aria-hidden="true"></div>
+  <div class="sheet">
+    <header class="date cond" id="date">
+      <div class="wd" id="wd"></div>
+      <div class="num" id="num"></div>
+      <div class="mon" id="mon"></div>
+      <div class="hol" id="hol" hidden></div>
+      <div class="facts" id="facts"></div>
+    </header>
+    <main class="day" id="day">
+      <div class="inner" id="inner">
+        <div class="rub cond" id="rub"></div>
+        <h1 class="ttl" id="ttl"></h1>
+        <p class="txt" id="txt"></p>
+        <p class="ext" id="ext" hidden></p>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+{
+const WD = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const HOL = {
+  '01-01':'Новый год','01-07':'Рождество Христово','02-23':'День защитника Отечества',
+  '03-08':'Международный женский день','04-12':'День космонавтики','05-01':'Праздник Весны и Труда',
+  '05-09':'День Победы','06-12':'День России','09-01':'День знаний','11-04':'День народного единства',
+  '12-31':'Канун Нового года'
+};
+const RED_HOL = {'01-01':1,'01-07':1,'02-23':1,'03-08':1,'05-01':1,'05-09':1,'06-12':1,'11-04':1};
+
+/* Запасные заметки: показываются, если на сегодня в days.json ничего нет. */
+const POOL = [
+ ['Факт дня','Арахис — не орех','Ботаники относят арахис к бобовым: он родственник гороха и фасоли. Цветок отцветает, склоняется к земле, и плоды созревают прямо в почве.'],
+ ['Факт дня','Клубника — не ягода','С точки зрения ботаники клубника — разросшееся цветоложе, а настоящие плоды — крошечные «зёрнышки» на её поверхности. Зато банан и баклажан — ягоды.'],
+ ['Факт дня','Морковь была фиолетовой','Первые культурные сорта моркови были фиолетовыми и жёлтыми. Привычная оранжевая морковь закрепилась благодаря голландским селекционерам примерно в XVII веке.'],
+ ['Факт дня','Как чай попал в Россию','В 1638 году посол Василий Старков привёз царю Михаилу Фёдоровичу четыре пуда чая — подарок монгольского Алтын-хана. Посол поначалу отказывался: просил вместо чая соболей.'],
+ ['Факт дня','Три сердца осьминога','У осьминога три сердца и голубая кровь. Два сердца гонят её через жабры, третье — по всему телу. Голубой цвет крови даёт медь.'],
+ ['Факт дня','Кошкам не сладко','У кошек не работает ген рецептора сладкого вкуса, поэтому сахар для них просто безвкусен. Их по-настоящему интересуют белок и жир.'],
+ ['Факт дня','Самое глубокое озеро','Глубина Байкала — больше 1600 метров, это рекорд для озёр Земли. В нём около пятой части всей пресной поверхностной воды планеты.'],
+ ['Факт дня','Почему хлеб черствеет','Дело не только в высыхании: молекулы крахмала постепенно снова собираются в кристаллы. Поэтому в холодильнике хлеб черствеет даже быстрее, чем в хлебнице.'],
+ ['Факт дня','Шёпот звёзд','В Якутии в сильный мороз, ниже −50 °C, слышно, как шуршит выдох: пар мгновенно замерзает в кристаллики. Якуты называют этот звук «шёпотом звёзд».'],
+ ['Факт дня','Шоколад не для собак','Собакам шоколад опасен: теобромин из него они выводят очень медленно. Чем темнее шоколад, тем больше в нём теобромина.'],
+ ['Факт дня','Томат — декоративный','Привезённые в Европу томаты долго растили как декоративное растение: родство с ядовитыми паслёновыми настораживало. На русских огородах они прижились только к концу XVIII века.'],
+ ['Факт дня','Огурец почти вода','Огурец примерно на 95% состоит из воды. А родом он из предгорий Гималаев, где и сейчас растёт дикий.'],
+ ['Слово дня','Пельмени','Слово пришло из финно-угорских языков: по-удмуртски и по-коми «пель нянь» — «хлебное ухо». Посмотрите на пельмень — и правда похоже.'],
+ ['Слово дня','Сусек','Ларь или отгороженный угол в амбаре, где хранили зерно и муку. Отсюда «поскрести по сусекам» — собрать последние остатки, как бабка для колобка.'],
+ ['Слово дня','Ухват','Длинная палка с рогатиной на конце. Ею ставили горшки и чугунки в русскую печь и вынимали обратно, не обжигая рук.'],
+ ['Слово дня','Кулебяка','Большой закрытый пирог с начинкой в несколько слоёв: рыба, каша, грибы, яйцо. Чтобы слои не смешивались, их перекладывали тонкими блинчиками.'],
+ ['Слово дня','Взвар','Старинный напиток из сушёных ягод и фруктов, сваренных в воде, нередко с мёдом. Его обязательно варили к Рождественскому сочельнику. Прямой предок компота.'],
+ ['Слово дня','Сбитень','Горячий напиток из воды, мёда и пряностей. Сбитенщики зимой продавали его прямо на улицах. До того как в России распространился чай, это был главный согревающий напиток.'],
+ ['Слово дня','Опара','Жидкое тесто из муки, воды и дрожжей, которое ставят заранее, чтобы оно поднялось. Из опары потом замешивают основное тесто, и выпечка выходит пышнее.'],
+ ['Слово дня','Вечерять','Значит «ужинать». Старое слово до сих пор живёт в южнорусских говорах: «Садитесь вечерять!» — зовут всех к столу.'],
+ ['Кухонный совет','Лук без слёз','Охладите луковицу 15 минут в холодильнике и режьте очень острым ножом. Холод замедляет испарение едкого вещества, а острое лезвие меньше разрушает клетки.'],
+ ['Кухонный совет','Свежее ли яйцо','Опустите яйцо в стакан холодной воды. Свежее ляжет на дно, постарше встанет торчком, а то, что всплыло, лучше выбросить.'],
+ ['Кухонный совет','Чеснок за секунду','Положите зубчик на доску, прижмите плоской стороной ножа и надавите ладонью. Шелуха треснет и снимется сама.'],
+ ['Кухонный совет','Вчерашний хлеб','Сбрызните батон водой и подержите 5–7 минут в духовке при 180 °C. Корка снова захрустит, мякиш станет мягким. Съесть его лучше сразу.'],
+ ['Кухонный совет','Зелень как букет','Поставьте петрушку или укроп в стакан с водой, как цветы, накройте пакетом и уберите в холодильник. Так зелень простоит свежей неделю, а то и дольше.'],
+ ['Кухонный совет','Нагар без усилий','Залейте пригоревшую кастрюлю водой, добавьте пару ложек соды и прокипятите минут десять. Нагар размякнет и отойдёт почти сам.'],
+ ['Кухонный совет','Дозреть авокадо','Положите твёрдое авокадо в бумажный пакет вместе с бананом или яблоком. Они выделяют этилен, и плод дозреет за день-два.'],
+ ['Кухонный совет','Вода для макарон','На каждые 100 г макарон — литр воды и около 10 г соли. Солите, когда вода уже закипела, и помешивайте первые минуты, чтобы ничего не слиплось.'],
+ ['Вопрос к ужину','Поменяться на день','Если бы можно было на один день поменяться работой с кем угодно — с кем бы вы поменялись и что сделали бы первым делом?'],
+ ['Вопрос к ужину','Самое вкусное','Где вы ели самое вкусное блюдо в своей жизни? Что это было и почему запомнилось?'],
+ ['Вопрос к ужину','Новое за месяц','Чему новому каждый из нас научился за последний месяц? Даже если это мелочь.'],
+ ['Вопрос к ужину','Умение за ночь','Если бы можно было проснуться с одним новым умением, что бы вы выбрали?'],
+ ['Вопрос к ужину','Билет куда угодно','Завтра у вас билет в любой город мира, туда и обратно. Куда полетите?'],
+ ['Вопрос к ужину','Лучшее за сегодня','Что сегодня было самым приятным? Пусть каждый за столом назовёт одну вещь.'],
+ ['Вопрос к ужину','Посоветуйте всем','Какую книгу, фильм или песню вы бы посоветовали всем, кто сейчас сидит за этим столом?'],
+ ['Пословица дня','Аппетит приходит во время еды','Эта пословица пришла к нам из Франции: у Рабле в «Гаргантюа и Пантагрюэле» сказано «l’appétit vient en mangeant». Работает и для еды, и для любого дела.'],
+ ['Пословица дня','Не красна изба углами, а красна пирогами','Дом хорош не убранством, а гостеприимством и угощением.'],
+ ['Пословица дня','Делу время — потехе час','Эти слова царь Алексей Михайлович вписал в 1656 году в правила соколиной охоты. Только у него было «и потехе час»: время нужно и делу, и отдыху.'],
+ ['Пословица дня','Утро вечера мудренее','Важные решения лучше принимать на свежую голову. Учёные согласны: во сне мозг перебирает и упорядочивает дневные впечатления.'],
+ ['Пословица дня','Щи да каша — пища наша','Щи и каша веками были основой русского стола. Щи варили даже впрок: зимой замораживали и брали в дорогу кусками.'],
+ ['Маленькое дело','Скажите спасибо','Вспомните человека, который когда-то вам помог, и напишите ему пару тёплых слов. Минута времени — и хорошее настроение сразу у двоих.'],
+ ['Маленькое дело','Одна полка','Разберите сегодня одну-единственную полку: в холодильнике, в шкафу или ящик со специями. Пятнадцать минут — и результат видно.'],
+ ['Маленькое дело','Двадцать минут света','Выйдите сегодня на улицу хотя бы на 20 минут, пока светло. Зимой дневной свет особенно нужен — для настроения и для крепкого сна.'],
+ ['Маленькое дело','Давний звонок','Позвоните тому, с кем давно не разговаривали. Не по делу, а просто спросить, как дела.'],
+ ['Маленькое дело','Новое блюдо','Приготовьте сегодня то, чего никогда раньше не готовили. Новый соус или незнакомая крупа тоже считаются.'],
+ ['Маленькое дело','Ужин без телефонов','Попробуйте сегодня поужинать без телефонов на столе. Оставьте их в другой комнате и посмотрите, о чём получится поговорить.'],
+ ['Сезон','Хурма без вязкости','Терпкость хурмы дают танины. Положите её на ночь в морозилку или на день в пакет с яблоками — она станет мягкой и сладкой.'],
+ ['Сезон','Квашеная капуста','В квашеной капусте много витамина C. Джеймс Кук брал её в кругосветные плавания бочками, чтобы уберечь моряков от цинги.'],
+ ['Сезон','Клюква до весны','Клюква может храниться всю зиму: в ней есть бензойная кислота, природный консервант. В старину её держали в бочках, залитую водой.'],
+ ['Сезон','Мандарины к празднику','Мандарины созревают в ноябре и декабре. В СССР их везли из Абхазии и Грузии как раз к праздникам — так их запах и стал запахом Нового года.']
+].map(function (a) { return {rubric: a[0], title: a[1], text: a[2]}; });
+
+/* перемешиваем рубрики по кругу, чтобы два дня подряд не выпадало одно и то же */
+const MIXED = (function () {
+  const groups = {}, order = [];
+  POOL.forEach(function (e) { if (!groups[e.rubric]) { groups[e.rubric] = []; order.push(e.rubric); } groups[e.rubric].push(e); });
+  const out = [];
+  for (let i = 0; out.length < POOL.length; i++) order.forEach(function (r) { if (groups[r][i]) out.push(groups[r][i]); });
+  return out;
+})();
+
+const q = new URLSearchParams(location.search);
+const LAT = parseFloat(q.get('lat')), LON = parseFloat(q.get('lon'));
+const HAS_COORD = isFinite(LAT) && isFinite(LON);
+const GEO = HAS_COORD ? {lat: LAT, lon: LON, city: q.get('city') || ''} : {lat: 55.7558, lon: 37.6173, city: q.get('city') || 'Москва'};
+const SHOW_SUN = q.get('sun') !== '0';
+if (q.get('theme') === 'dark') document.documentElement.className = 'dark';
+
+let DAYS = {};
+try { DAYS = JSON.parse(localStorage.getItem('kitchen-days') || '{}') || {}; } catch (e) { DAYS = {}; }
+let lastSig = '', lastKey = '', lastLoad = 0;
+const $ = function (id) { return document.getElementById(id); };
+const pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+function plural(n, f) {
+  const a = Math.abs(n) % 100, b = a % 10;
+  if (a > 10 && a < 20) return f[2];
+  if (b > 1 && b < 5) return f[1];
+  if (b === 1) return f[0];
+  return f[2];
+}
+
+/* восход и заход по формуле NOAA; время показывается по часам устройства */
+function sun(y, m, d, lat, lon) {
+  const rad = Math.PI / 180;
+  const jd = Date.UTC(y, m, d, 12) / 86400000 + 2440587.5;
+  const n = Math.round(jd - 2451545.0 + 0.0008);
+  const js = n - lon / 360;
+  const M = (357.5291 + 0.98560028 * js) % 360;
+  const C = 1.9148 * Math.sin(M * rad) + 0.02 * Math.sin(2 * M * rad) + 0.0003 * Math.sin(3 * M * rad);
+  const L = (M + C + 180 + 102.9372) % 360;
+  const jt = 2451545.0 + js + 0.0053 * Math.sin(M * rad) - 0.0069 * Math.sin(2 * L * rad);
+  const dec = Math.asin(Math.sin(L * rad) * Math.sin(23.4397 * rad));
+  const cw = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+  if (cw > 1) return {polar: 'Полярная ночь'};
+  if (cw < -1) return {polar: 'Полярный день'};
+  const w = Math.acos(cw) / rad / 360;
+  const ms = function (j) { return new Date((j - 2440587.5) * 86400000); };
+  return {rise: ms(jt - w), set: ms(jt + w), len: w * 2 * 24 * 60};
+}
+
+function hm(t) { return t.getHours() + ':' + pad(t.getMinutes()); }
+
+function valid(e) { return e && typeof e === 'object' && typeof e.title === 'string' && typeof e.text === 'string'; }
+
+function row(label, value) {
+  const r = document.createElement('div'); r.className = 'row';
+  const s = document.createElement('span'); s.textContent = label;
+  const b = document.createElement('b'); b.textContent = value;
+  r.appendChild(s); r.appendChild(b); return r;
+}
+
+function render() {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+  const key = y + '-' + pad(m + 1) + '-' + pad(d), md = pad(m + 1) + '-' + pad(d);
+  const today = new Date(y, m, d);
+  const dayNo = Math.round((Date.UTC(y, m, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+  const toNY = Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, m, d)) / 86400000);
+  const e = valid(DAYS[key]) ? DAYS[key] : MIXED[Math.floor(Date.UTC(y, m, d) / 86400000) % MIXED.length];
+  const holName = (typeof e.holiday === 'string' && e.holiday) || HOL[md] || '';
+  const red = today.getDay() === 0 || today.getDay() === 6 || !!RED_HOL[md] || e.red === true;
+  const sig = key + '|' + JSON.stringify(e);
+  if (sig === lastSig) return;
+  lastSig = sig;
+
+  $('date').className = 'date cond' + (red ? ' red' : '');
+  $('wd').textContent = WD[today.getDay()];
+  $('num').textContent = String(d);
+  $('mon').textContent = MON[m] + ' ' + y;
+  $('hol').textContent = holName;
+  $('hol').hidden = !holName;
+
+  const f = $('facts'); f.textContent = '';
+  if (SHOW_SUN) {
+    const s = sun(y, m, d, GEO.lat, GEO.lon);
+    if (GEO.city) { const c = document.createElement('div'); c.className = 'city'; c.textContent = GEO.city; f.appendChild(c); }
+    if (s.polar) f.appendChild(row('Солнце', s.polar));
+    else {
+      f.appendChild(row('Восход', hm(s.rise)));
+      f.appendChild(row('Заход', hm(s.set)));
+      const L = Math.round(s.len);
+      f.appendChild(row('Световой день', Math.floor(L / 60) + ' ч ' + (L % 60) + ' мин'));
+    }
+    const g = document.createElement('div'); g.className = 'gap'; f.appendChild(g);
+  }
+  f.appendChild(row('День года', dayNo + '-й'));
+  if (toNY === 1) f.appendChild(row('Новый год', 'завтра'));
+  else f.appendChild(row('До Нового года', toNY + ' ' + plural(toNY, ['день', 'дня', 'дней'])));
+
+  $('rub').textContent = typeof e.rubric === 'string' ? e.rubric : '';
+  $('ttl').textContent = e.title;
+  $('txt').textContent = e.text;
+  const x = typeof e.extra === 'string' ? e.extra : '';
+  $('ext').textContent = x; $('ext').hidden = !x;
+  fit();
+}
+
+/* подгоняем размер текста, чтобы заметка целиком помещалась на экране */
+function fit() {
+  const day = $('day'), inner = $('inner');
+  let k = 1, guard = 0;
+  day.style.setProperty('--k', '1');
+  while (inner.offsetHeight > day.clientHeight && k > 0.45 && guard++ < 40) {
+    k -= 0.03; day.style.setProperty('--k', k.toFixed(2));
+  }
+}
+
+function load() {
+  lastLoad = Date.now();
+  return fetch('days.json?t=' + Date.now(), {cache: 'no-store'})
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (j) {
+      if (j && typeof j === 'object') { DAYS = j; try { localStorage.setItem('kitchen-days', JSON.stringify(j)); } catch (e) {} }
+    })
+    .catch(function () {})
+    .then(render);
+}
+
+function tick() {
+  const n = new Date(), key = n.getFullYear() + '-' + n.getMonth() + '-' + n.getDate();
+  if (key !== lastKey || Date.now() - lastLoad > 3 * 3600 * 1000) { lastKey = key; load(); }
+}
+
+render();
+tick();
+setInterval(tick, 60 * 1000);
+let rt = 0;
+window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 150); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+}
+</script>
+</body>
+</html>
